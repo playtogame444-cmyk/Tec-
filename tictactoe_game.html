@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Neon TicTacToe</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+:root {
+  --neon-blue:#00d4ff; --neon-pink:#ff006e; --neon-purple:#7b2fff;
+  --neon-gold:#ffd700; --bg-dark:#0a0015; --card-bg:rgba(255,255,255,0.04); --text:#e0d4ff;
+  --skin-o:#00d4ff; --skin-o-glow:rgba(0,212,255,0.5);
+  --skin-x:#ff006e; --skin-x-glow:rgba(255,0,110,0.5);
+  --board-border:rgba(123,47,255,0.25); --board-bg:rgba(123,47,255,0.06);
+  --cell-win-bg:rgba(0,212,255,0.1); --cell-win-border:#00d4ff; --cell-win-shadow:rgba(0,212,255,0.3);
+}
+
+html { height:100%; }
+body { height:100%; overflow:hidden; font-family:'Rajdhani',sans-serif; background:var(--bg-dark); color:var(--text); user-select:none; position:fixed; width:100%; }
+
+.stars { position:fixed; inset:0; pointer-events:none; z-index:0;
+  background: radial-gradient(ellipse at 20% 30%,rgba(123,47,255,0.18) 0%,transparent 60%),
+              radial-gradient(ellipse at 80% 70%,rgba(0,212,255,0.12) 0%,transparent 60%),
+              radial-gradient(ellipse at 50% 50%,rgba(255,0,110,0.07) 0%,transparent 70%); }
+.stars::before { content:''; position:absolute; inset:0;
+  background-image: radial-gradient(1px 1px at 10% 20%,rgba(255,255,255,0.6) 0%,transparent 100%),
+    radial-gradient(1px 1px at 30% 10%,rgba(255,255,255,0.5) 0%,transparent 100%),
+    radial-gradient(1px 1px at 60% 40%,rgba(255,255,255,0.4) 0%,transparent 100%),
+    radial-gradient(1px 1px at 80% 15%,rgba(255,255,255,0.6) 0%,transparent 100%),
+    radial-gradient(1px 1px at 45% 70%,rgba(255,255,255,0.3) 0%,transparent 100%),
+    radial-gradient(1px 1px at 90% 55%,rgba(255,255,255,0.5) 0%,transparent 100%),
+    radial-gradient(1px 1px at 15% 85%,rgba(255,255,255,0.4) 0%,transparent 100%),
+    radial-gradient(1px 1px at 70% 90%,rgba(255,255,255,0.3) 0%,transparent 100%); }
+
+/* ── SCREEN SYSTEM: fixed top-bar + scrollable body ── */
+.screen { position:fixed; top:0; left:0; right:0; bottom:0; z-index:10; display:flex; flex-direction:column; transition:opacity 0.35s ease,transform 0.35s ease; height:100%; height:100dvh; overflow:hidden; }
+.screen.hidden { opacity:0; pointer-events:none; transform:scale(0.97); }
+
+.top-bar { flex-shrink:0; display:flex; align-items:center; justify-content:space-between; padding:16px 16px 8px; min-height:56px; }
+.screen-body { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:0 16px 100px; display:flex; flex-direction:column; align-items:center; touch-action:pan-y; }
+
+/* BOTTOM NAV */
+.bottom-nav { position:fixed; bottom:0; left:0; right:0; z-index:20; background:rgba(10,0,21,0.95); backdrop-filter:blur(20px); border-top:1px solid rgba(255,255,255,0.06); display:flex; padding:6px 0 max(env(safe-area-inset-bottom),6px); }
+.nav-item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8px 4px; cursor:pointer; border:none; background:none; gap:3px; transition:all 0.2s; }
+.nav-item:active { transform:scale(0.9); }
+.nav-icon { font-size:22px; transition:filter 0.2s; }
+.nav-label { font-size:10px; letter-spacing:1px; text-transform:uppercase; color:rgba(255,255,255,0.35); transition:color 0.2s; }
+.nav-item.active .nav-icon { filter:drop-shadow(0 0 6px var(--neon-blue)); }
+.nav-item.active .nav-label { color:var(--neon-blue); }
+
+/* SHARED COMPONENTS */
+.back-btn { background:none; border:none; color:var(--neon-blue); font-size:24px; cursor:pointer; padding:8px; transition:transform 0.2s; }
+.back-btn:active { transform:scale(0.85); }
+.screen-title { font-family:'Orbitron',monospace; font-size:18px; font-weight:900; letter-spacing:3px; text-transform:uppercase; background:linear-gradient(135deg,var(--neon-blue),var(--neon-purple)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; flex:1; text-align:center; }
+.coin-display { display:flex; align-items:center; gap:6px; background:rgba(255,215,0,0.1); border:1px solid rgba(255,215,0,0.3); border-radius:20px; padding:6px 14px; font-family:'Orbitron',monospace; font-size:13px; color:var(--neon-gold); }
+.neon-btn { width:100%; padding:16px 20px; border-radius:14px; border:none; cursor:pointer; font-family:'Orbitron',monospace; font-size:14px; font-weight:700; letter-spacing:2px; text-transform:uppercase; transition:all 0.2s; }
+.neon-btn:active { transform:scale(0.96); }
+.neon-btn.primary { background:linear-gradient(135deg,var(--neon-purple),var(--neon-blue)); color:#fff; box-shadow:0 0 20px rgba(0,212,255,0.4); }
+.neon-btn.secondary { background:var(--card-bg); color:var(--text); border:1px solid rgba(255,255,255,0.15); }
+.neon-btn.gold { background:linear-gradient(135deg,#b8860b,var(--neon-gold)); color:#1a0a00; box-shadow:0 0 20px rgba(255,215,0,0.3); }
+.neon-btn.pink { background:linear-gradient(135deg,#8b0040,var(--neon-pink)); color:#fff; box-shadow:0 0 20px rgba(255,0,110,0.3); }
+.neon-btn.green { background:linear-gradient(135deg,#006b2e,#00e676); color:#001a0a; box-shadow:0 0 20px rgba(0,230,118,0.3); }
+.btn-icon { margin-right:8px; font-size:18px; }
+.section-title { font-family:'Orbitron',monospace; font-size:16px; font-weight:700; letter-spacing:2px; color:var(--neon-blue); margin:16px 0 10px; width:100%; }
+
+/* HOME */
+#home-screen .screen-body { justify-content:center; padding-top:10px; }
+.game-logo { text-align:center; margin-bottom:28px; }
+.logo-glow { width:100px; height:100px; margin:0 auto 12px; }
+.logo-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; width:100%; height:100%; }
+.logo-cell { border:1.5px solid rgba(0,212,255,0.3); border-radius:4px; background:rgba(0,212,255,0.04); display:flex; align-items:center; justify-content:center; font-family:'Orbitron',monospace; font-size:15px; font-weight:900; }
+.logo-cell.o { color:var(--neon-blue); text-shadow:0 0 10px var(--neon-blue); }
+.logo-cell.x { color:var(--neon-pink); text-shadow:0 0 10px var(--neon-pink); }
+.logo-title { font-family:'Orbitron',monospace; font-size:28px; font-weight:900; letter-spacing:3px; background:linear-gradient(135deg,var(--neon-blue),var(--neon-purple),var(--neon-pink)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; line-height:1.1; }
+.logo-sub { font-size:11px; color:rgba(255,255,255,0.4); letter-spacing:5px; margin-top:5px; text-transform:uppercase; }
+.home-btns { display:flex; flex-direction:column; gap:12px; width:100%; max-width:320px; }
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+.floating { animation:float 3s ease-in-out infinite; }
+
+/* PLAY */
+.diff-badge { font-size:11px; letter-spacing:2px; text-transform:uppercase; padding:3px 12px; border-radius:20px; border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.4); margin-bottom:8px; }
+.diff-badge.hard { border-color:rgba(255,0,110,0.4); color:var(--neon-pink); }
+.diff-badge.medium { border-color:rgba(255,165,0,0.4); color:orange; }
+.diff-badge.easy { border-color:rgba(0,212,255,0.4); color:var(--neon-blue); }
+.vs-header { display:flex; align-items:center; gap:16px; margin:6px 0 14px; width:100%; }
+.player-card { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 8px; border-radius:12px; background:var(--card-bg); border:1px solid rgba(0,212,255,0.2); transition:all 0.3s; }
+.player-card.active-turn { border-color:var(--neon-blue); box-shadow:0 0 12px rgba(0,212,255,0.3); }
+.player-card.computer { border-color:rgba(255,0,110,0.2); }
+.player-card.computer.active-turn { border-color:var(--neon-pink); box-shadow:0 0 12px rgba(255,0,110,0.3); }
+.p-symbol { font-size:28px; font-family:'Orbitron',monospace; font-weight:900; }
+.p-symbol.o { color:var(--skin-o); text-shadow:0 0 12px var(--skin-o); }
+.p-symbol.x { color:var(--skin-x); text-shadow:0 0 12px var(--skin-x); }
+.p-label { font-size:11px; letter-spacing:2px; color:rgba(255,255,255,0.5); text-transform:uppercase; }
+.vs-text { font-family:'Orbitron',monospace; font-size:18px; font-weight:900; color:rgba(255,255,255,0.3); }
+.score-row { display:flex; gap:10px; width:100%; margin-bottom:10px; }
+.score-box { flex:1; text-align:center; padding:8px; background:var(--card-bg); border-radius:10px; border:1px solid rgba(255,255,255,0.08); }
+.score-num { font-family:'Orbitron',monospace; font-size:20px; font-weight:900; }
+.score-num.blue { color:var(--neon-blue); } .score-num.gray { color:rgba(255,255,255,0.3); } .score-num.pink { color:var(--neon-pink); }
+.score-lbl { font-size:10px; color:rgba(255,255,255,0.4); letter-spacing:1px; text-transform:uppercase; }
+.board-wrap { position:relative; width:100%; max-width:300px; }
+.board { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; width:100%; aspect-ratio:1; padding:8px; background:var(--board-bg); border:1px solid var(--board-border); border-radius:18px; box-shadow:0 0 30px rgba(123,47,255,0.12),inset 0 0 30px rgba(0,0,0,0.3); }
+.cell { border-radius:12px; border:1.5px solid rgba(255,255,255,0.08); background:rgba(255,255,255,0.03); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all 0.15s; aspect-ratio:1; font-family:'Orbitron',monospace; font-size:34px; font-weight:900; }
+.cell:hover:not(.taken) { background:rgba(0,212,255,0.08); border-color:rgba(0,212,255,0.3); }
+.cell:active:not(.taken) { transform:scale(0.9); }
+.cell.taken { cursor:default; }
+.cell .mark-o { color:var(--skin-o); text-shadow:0 0 15px var(--skin-o),0 0 30px var(--skin-o-glow); animation:popIn 0.2s cubic-bezier(0.34,1.56,0.64,1); }
+.cell .mark-x { color:var(--skin-x); text-shadow:0 0 15px var(--skin-x),0 0 30px var(--skin-x-glow); animation:popIn 0.2s cubic-bezier(0.34,1.56,0.64,1); }
+.cell.win-cell { background:var(--cell-win-bg); border-color:var(--cell-win-border); box-shadow:0 0 15px var(--cell-win-shadow); }
+@keyframes popIn { 0%{transform:scale(0) rotate(-20deg);opacity:0} 100%{transform:scale(1) rotate(0);opacity:1} }
+.game-status { margin:10px 0; font-family:'Orbitron',monospace; font-size:13px; text-align:center; letter-spacing:2px; min-height:22px; color:var(--neon-blue); text-shadow:0 0 10px rgba(0,212,255,0.5); }
+.game-btns { display:flex; gap:10px; width:100%; max-width:300px; }
+.small-btn { flex:1; padding:12px; border-radius:12px; border:1px solid rgba(255,255,255,0.12); cursor:pointer; font-family:'Rajdhani',sans-serif; font-size:13px; font-weight:700; letter-spacing:1px; text-transform:uppercase; transition:all 0.2s; background:var(--card-bg); color:var(--text); }
+.small-btn:active { transform:scale(0.95); }
+.small-btn.blue-outline { border-color:rgba(0,212,255,0.4); color:var(--neon-blue); }
+.small-btn.pink-outline { border-color:rgba(255,0,110,0.4); color:var(--neon-pink); }
+
+/* SHOP */
+.shop-tabs { display:flex; gap:8px; width:100%; margin-bottom:14px; }
+.shop-tab { flex:1; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.03); color:rgba(255,255,255,0.5); font-family:'Rajdhani',sans-serif; font-size:13px; font-weight:700; letter-spacing:1px; cursor:pointer; transition:all 0.2s; text-transform:uppercase; }
+.shop-tab.active { background:var(--neon-purple); border-color:var(--neon-purple); color:#fff; box-shadow:0 0 12px rgba(123,47,255,0.4); }
+.shop-tab:active { transform:scale(0.95); }
+.skin-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; }
+.skin-card { background:var(--card-bg); border:1.5px solid rgba(255,255,255,0.08); border-radius:16px; padding:16px 12px; text-align:center; cursor:pointer; transition:all 0.25s; position:relative; overflow:hidden; }
+.skin-card:active { transform:scale(0.96); }
+.skin-card.owned { border-color:rgba(0,212,255,0.3); }
+.skin-card.equipped { border-color:var(--neon-blue); box-shadow:0 0 18px rgba(0,212,255,0.3); background:rgba(0,212,255,0.05); }
+.skin-preview { display:flex; justify-content:center; gap:10px; margin-bottom:10px; font-family:'Orbitron',monospace; font-size:26px; font-weight:900; }
+.skin-name { font-size:13px; font-weight:700; color:#fff; margin-bottom:4px; }
+.skin-price { font-family:'Orbitron',monospace; font-size:12px; color:var(--neon-gold); }
+.skin-badge { position:absolute; top:8px; right:8px; font-size:9px; letter-spacing:1px; padding:3px 7px; border-radius:8px; font-weight:700; text-transform:uppercase; }
+.badge-owned { background:rgba(0,212,255,0.15); color:var(--neon-blue); border:1px solid rgba(0,212,255,0.3); }
+.badge-equip { background:rgba(0,212,255,0.35); color:#fff; }
+.badge-lock { background:rgba(255,255,255,0.05); color:rgba(255,255,255,0.4); border:1px solid rgba(255,255,255,0.1); }
+.board-grid { display:flex; flex-direction:column; gap:12px; width:100%; }
+.board-card { background:var(--card-bg); border:1.5px solid rgba(255,255,255,0.08); border-radius:16px; padding:14px; cursor:pointer; transition:all 0.25s; display:flex; align-items:center; gap:14px; position:relative; }
+.board-card:active { transform:scale(0.97); }
+.board-card.equipped { border-color:var(--neon-gold); box-shadow:0 0 18px rgba(255,215,0,0.2); }
+.board-mini { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; width:60px; height:60px; flex-shrink:0; border-radius:8px; padding:4px; }
+.bm-cell { border-radius:4px; }
+.board-info { flex:1; }
+.board-name { font-size:14px; font-weight:700; color:#fff; margin-bottom:3px; }
+.board-desc { font-size:11px; color:rgba(255,255,255,0.45); margin-bottom:5px; }
+.board-price { font-family:'Orbitron',monospace; font-size:11px; color:var(--neon-gold); }
+
+/* SETTINGS */
+.settings-group { width:100%; background:var(--card-bg); border:1px solid rgba(255,255,255,0.08); border-radius:16px; overflow:hidden; margin-bottom:14px; }
+.settings-item { display:flex; align-items:center; padding:16px 18px; border-bottom:1px solid rgba(255,255,255,0.05); gap:14px; }
+.settings-item:last-child { border-bottom:none; }
+.s-icon { font-size:22px; width:36px; text-align:center; }
+.s-text { flex:1; }
+.s-title { font-size:15px; font-weight:600; color:#fff; }
+.s-sub { font-size:12px; color:rgba(255,255,255,0.4); margin-top:2px; }
+.toggle { position:relative; width:50px; height:28px; background:rgba(255,255,255,0.1); border-radius:14px; cursor:pointer; transition:background 0.3s; border:1px solid rgba(255,255,255,0.15); flex-shrink:0; }
+.toggle.on { background:linear-gradient(135deg,var(--neon-purple),var(--neon-blue)); border-color:var(--neon-blue); }
+.toggle::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform 0.3s; box-shadow:0 2px 6px rgba(0,0,0,0.3); }
+.toggle.on::after { transform:translateX(22px); }
+.diff-selector { display:flex; gap:5px; }
+.diff-btn { padding:6px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.05); color:rgba(255,255,255,0.5); font-family:'Rajdhani',sans-serif; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.2s; }
+.diff-btn.active { background:var(--neon-purple); border-color:var(--neon-purple); color:#fff; }
+.diff-btn:active { transform:scale(0.93); }
+
+/* COINS */
+.coin-balance-card { width:100%; background:linear-gradient(135deg,rgba(30,15,0,0.9),rgba(50,30,0,0.9)); border:1px solid rgba(255,215,0,0.3); border-radius:20px; padding:22px; text-align:center; margin-bottom:16px; box-shadow:0 0 30px rgba(255,215,0,0.1); }
+.big-coin { font-size:52px; margin-bottom:6px; }
+.balance-label { font-size:11px; color:rgba(255,215,0,0.6); letter-spacing:3px; text-transform:uppercase; margin-bottom:4px; }
+.balance-amount { font-family:'Orbitron',monospace; font-size:40px; font-weight:900; color:var(--neon-gold); text-shadow:0 0 20px rgba(255,215,0,0.5); }
+.reward-list { width:100%; display:flex; flex-direction:column; gap:10px; }
+.reward-item { display:flex; align-items:center; padding:13px 16px; gap:14px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.08); border-radius:14px; }
+.reward-icon { font-size:24px; }
+.reward-text { flex:1; }
+.reward-name { font-size:14px; font-weight:600; color:#fff; }
+.reward-desc { font-size:11px; color:rgba(255,255,255,0.4); margin-top:2px; }
+.reward-amount { font-family:'Orbitron',monospace; font-size:12px; font-weight:700; color:var(--neon-gold); }
+
+/* TASKS */
+.task-list { width:100%; display:flex; flex-direction:column; gap:12px; }
+.task-card { background:var(--card-bg); border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:16px; position:relative; overflow:hidden; }
+.task-card.completed { border-color:rgba(0,212,255,0.3); }
+.task-header { display:flex; align-items:flex-start; gap:12px; margin-bottom:10px; }
+.task-icon { font-size:24px; flex-shrink:0; }
+.task-info { flex:1; }
+.task-name { font-size:14px; font-weight:700; color:#fff; margin-bottom:3px; }
+.task-desc { font-size:11px; color:rgba(255,255,255,0.45); }
+.task-reward { display:flex; align-items:center; gap:4px; font-family:'Orbitron',monospace; font-size:12px; color:var(--neon-gold); white-space:nowrap; }
+.progress-bar { height:6px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden; margin-bottom:6px; }
+.progress-fill { height:100%; border-radius:3px; background:linear-gradient(90deg,var(--neon-purple),var(--neon-blue)); transition:width 0.5s; }
+.progress-text { font-size:11px; color:rgba(255,255,255,0.4); }
+.claim-btn { position:absolute; right:14px; top:50%; transform:translateY(-50%); padding:7px 12px; border-radius:10px; border:none; cursor:pointer; font-family:'Rajdhani',sans-serif; font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase; transition:all 0.2s; }
+.claim-btn.claimable { background:linear-gradient(135deg,var(--neon-gold),#b8860b); color:#1a0a00; box-shadow:0 0 12px rgba(255,215,0,0.3); }
+.claim-btn.done { background:rgba(0,212,255,0.1); color:var(--neon-blue); border:1px solid rgba(0,212,255,0.3); cursor:default; }
+.claim-btn:active:not(.done) { transform:translateY(-50%) scale(0.93); }
+
+/* RESULT */
+.result-overlay { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,0.75); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity 0.3s; }
+.result-overlay.show { opacity:1; pointer-events:all; }
+.result-card { background:linear-gradient(135deg,rgba(20,0,40,0.95),rgba(10,0,30,0.95)); border-radius:24px; padding:30px 22px; text-align:center; max-width:290px; width:90%; border:1px solid rgba(123,47,255,0.4); box-shadow:0 0 60px rgba(123,47,255,0.3); transform:scale(0.8); transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+.result-overlay.show .result-card { transform:scale(1); }
+.result-emoji { font-size:56px; margin-bottom:8px; }
+.result-title { font-family:'Orbitron',monospace; font-size:20px; font-weight:900; background:linear-gradient(135deg,var(--neon-blue),var(--neon-purple)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom:6px; }
+.result-title.lose { background:linear-gradient(135deg,var(--neon-pink),#ff6b6b); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.result-title.draw { background:linear-gradient(135deg,var(--neon-gold),#ffaa00); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.result-subtitle { font-size:13px; color:rgba(255,255,255,0.5); margin-bottom:16px; }
+.coin-reward { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:16px; background:rgba(255,215,0,0.1); border:1px solid rgba(255,215,0,0.3); border-radius:30px; padding:8px 20px; font-family:'Orbitron',monospace; font-size:16px; color:var(--neon-gold); }
+.result-btns { display:flex; gap:10px; }
+
+/* TOAST */
+.toast { position:fixed; top:65px; left:50%; transform:translateX(-50%) translateY(-16px); background:rgba(20,0,40,0.96); border:1px solid rgba(255,215,0,0.4); border-radius:30px; padding:10px 22px; font-family:'Orbitron',monospace; font-size:11px; color:var(--neon-gold); z-index:100; opacity:0; transition:all 0.3s; pointer-events:none; white-space:nowrap; }
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="stars"></div>
+
+<!-- HOME -->
+<div class="screen" id="home-screen">
+  <div class="top-bar" style="justify-content:flex-end">
+    <div class="coin-display"><span>🪙</span><span class="coin-val">0</span></div>
+  </div>
+  <div class="screen-body" style="justify-content:center">
+    <div class="game-logo">
+      <div class="logo-glow floating">
+        <div class="logo-grid">
+          <div class="logo-cell o">O</div><div class="logo-cell x">×</div><div class="logo-cell o">O</div>
+          <div class="logo-cell x">×</div><div class="logo-cell o">O</div><div class="logo-cell x">×</div>
+          <div class="logo-cell"></div><div class="logo-cell x">×</div><div class="logo-cell o">O</div>
+        </div>
+      </div>
+      <div class="logo-title">NEON<br>X &amp; O</div>
+      <div class="logo-sub">Ultimate Edition</div>
+    </div>
+    <div class="home-btns">
+      <button class="neon-btn primary" onclick="showScreen('play-screen')"><span class="btn-icon">⚡</span>PLAY NOW</button>
+      <button class="neon-btn green"   onclick="showScreen('shop-screen')"><span class="btn-icon">🛍️</span>SHOP — UNLOCK SKINS</button>
+      <button class="neon-btn secondary" onclick="showScreen('tasks-screen')"><span class="btn-icon">📋</span>DAILY TASKS</button>
+      <button class="neon-btn gold"    onclick="showScreen('coins-screen')"><span class="btn-icon">🪙</span>MY COINS</button>
+      <button class="neon-btn pink"    onclick="showScreen('settings-screen')"><span class="btn-icon">⚙️</span>SETTINGS</button>
+    </div>
+  </div>
+</div>
+
+<!-- PLAY -->
+<div class="screen hidden" id="play-screen">
+  <div class="top-bar">
+    <button class="back-btn" onclick="showScreen('home-screen')">←</button>
+    <span class="screen-title">GAME</span>
+    <div class="coin-display"><span>🪙</span><span class="coin-val">0</span></div>
+  </div>
+  <div class="screen-body">
+    <div class="diff-badge easy" id="diff-badge">EASY</div>
+    <div class="vs-header">
+      <div class="player-card active-turn" id="player-card">
+        <div class="p-symbol o" id="psym-o">O</div><div class="p-label">PLAYER</div>
+      </div>
+      <div class="vs-text">VS</div>
+      <div class="player-card computer" id="computer-card">
+        <div class="p-symbol x" id="psym-x">×</div><div class="p-label">CPU</div>
+      </div>
+    </div>
+    <div class="score-row">
+      <div class="score-box"><div class="score-num blue" id="score-p">0</div><div class="score-lbl">Player</div></div>
+      <div class="score-box"><div class="score-num gray" id="score-d">0</div><div class="score-lbl">Draw</div></div>
+      <div class="score-box"><div class="score-num pink" id="score-c">0</div><div class="score-lbl">CPU</div></div>
+    </div>
+    <div class="board-wrap"><div class="board" id="board"></div></div>
+    <div class="game-status" id="game-status">YOUR TURN</div>
+    <div class="game-btns">
+      <button class="small-btn blue-outline" onclick="resetGame()">🔄 NEW GAME</button>
+      <button class="small-btn pink-outline" onclick="showScreen('home-screen')">🏠 HOME</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHOP -->
+<div class="screen hidden" id="shop-screen">
+  <div class="top-bar">
+    <button class="back-btn" onclick="showScreen('home-screen')">←</button>
+    <span class="screen-title">SHOP</span>
+    <div class="coin-display"><span>🪙</span><span class="coin-val">0</span></div>
+  </div>
+  <div class="screen-body">
+    <div style="font-size:12px;color:rgba(255,255,255,0.4);letter-spacing:1px;margin-bottom:12px;text-align:center">SPEND COINS · UNLOCK SKINS &amp; BOARDS</div>
+    <div class="shop-tabs">
+      <button class="shop-tab active" id="tab-skins"  onclick="switchShopTab('skins',this)">🎨 Skins</button>
+      <button class="shop-tab"        id="tab-boards" onclick="switchShopTab('boards',this)">🏁 Boards</button>
+    </div>
+    <div id="shop-skins"  class="skin-grid"></div>
+    <div id="shop-boards" class="board-grid" style="display:none"></div>
+  </div>
+</div>
+
+<!-- TASKS -->
+<div class="screen hidden" id="tasks-screen">
+  <div class="top-bar">
+    <button class="back-btn" onclick="showScreen('home-screen')">←</button>
+    <span class="screen-title">TASKS</span>
+    <div class="coin-display"><span>🪙</span><span class="coin-val">0</span></div>
+  </div>
+  <div class="screen-body">
+    <div style="font-size:12px;color:rgba(255,255,255,0.4);letter-spacing:1px;margin-bottom:12px;text-align:center">DAILY CHALLENGES · EARN COINS</div>
+    <div class="task-list" id="task-list"></div>
+  </div>
+</div>
+
+<!-- COINS -->
+<div class="screen hidden" id="coins-screen">
+  <div class="top-bar">
+    <button class="back-btn" onclick="showScreen('home-screen')">←</button>
+    <span class="screen-title">COINS</span>
+    <div style="width:44px"></div>
+  </div>
+  <div class="screen-body">
+    <div class="coin-balance-card">
+      <div class="big-coin floating">🪙</div>
+      <div class="balance-label">Your Balance</div>
+      <div class="balance-amount coin-val">0</div>
+    </div>
+    <div class="section-title">HOW TO EARN</div>
+    <div class="reward-list">
+      <div class="reward-item"><div class="reward-icon">🏆</div><div class="reward-text"><div class="reward-name">Win a Game</div><div class="reward-desc">Beat the CPU</div></div><div class="reward-amount">+30 🪙</div></div>
+      <div class="reward-item"><div class="reward-icon">🤝</div><div class="reward-text"><div class="reward-name">Draw Game</div><div class="reward-desc">Tie with CPU</div></div><div class="reward-amount">+10 🪙</div></div>
+      <div class="reward-item"><div class="reward-icon">⚡</div><div class="reward-text"><div class="reward-name">Hard Mode Win</div><div class="reward-desc">Win on Hard</div></div><div class="reward-amount">+80 🪙</div></div>
+      <div class="reward-item"><div class="reward-icon">🔥</div><div class="reward-text"><div class="reward-name">Win Streak ×3</div><div class="reward-desc">3 wins in a row</div></div><div class="reward-amount">+100 🪙</div></div>
+      <div class="reward-item"><div class="reward-icon">📋</div><div class="reward-text"><div class="reward-name">Complete Tasks</div><div class="reward-desc">Finish daily challenges</div></div><div class="reward-amount">+50 🪙</div></div>
+    </div>
+    <div class="section-title">SPEND COINS</div>
+    <div class="reward-list">
+      <div class="reward-item"><div class="reward-icon">🎨</div><div class="reward-text"><div class="reward-name">Unlock Skins</div><div class="reward-desc">Change O &amp; X colors &amp; style</div></div><div class="reward-amount">80–200 🪙</div></div>
+      <div class="reward-item"><div class="reward-icon">🏁</div><div class="reward-text"><div class="reward-name">Unlock Boards</div><div class="reward-desc">New board themes</div></div><div class="reward-amount">80–200 🪙</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="screen hidden" id="settings-screen">
+  <div class="top-bar">
+    <button class="back-btn" onclick="showScreen('home-screen')">←</button>
+    <span class="screen-title">SETTINGS</span>
+    <div style="width:44px"></div>
+  </div>
+  <div class="screen-body">
+    <div class="section-title">GAME</div>
+    <div class="settings-group">
+      <div class="settings-item">
+        <span class="s-icon">🎯</span>
+        <div class="s-text"><div class="s-title">Difficulty</div><div class="s-sub">AI opponent level</div></div>
+        <div class="diff-selector">
+          <button class="diff-btn active" onclick="setDiff('easy',this)">Easy</button>
+          <button class="diff-btn"        onclick="setDiff('medium',this)">Med</button>
+          <button class="diff-btn"        onclick="setDiff('hard',this)">Hard</button>
+        </div>
+      </div>
+      <div class="settings-item">
+        <span class="s-icon">🎵</span>
+        <div class="s-text"><div class="s-title">Sound Effects</div><div class="s-sub">Move &amp; win sounds</div></div>
+        <div class="toggle on" id="toggle-sound" onclick="toggleSetting('sound')"></div>
+      </div>
+      <div class="settings-item">
+        <span class="s-icon">📳</span>
+        <div class="s-text"><div class="s-title">Vibration</div><div class="s-sub">Haptic feedback</div></div>
+        <div class="toggle on" id="toggle-vib" onclick="toggleSetting('vib')"></div>
+      </div>
+    </div>
+    <div class="section-title">DISPLAY</div>
+    <div class="settings-group">
+      <div class="settings-item">
+        <span class="s-icon">✨</span>
+        <div class="s-text"><div class="s-title">Neon Glow Effects</div><div class="s-sub">Board glow animations</div></div>
+        <div class="toggle on" id="toggle-glow" onclick="toggleSetting('glow')"></div>
+      </div>
+      <div class="settings-item">
+        <span class="s-icon">💫</span>
+        <div class="s-text"><div class="s-title">Piece Animations</div><div class="s-sub">Pop-in effects on place</div></div>
+        <div class="toggle on" id="toggle-anim" onclick="toggleSetting('anim')"></div>
+      </div>
+      <div class="settings-item">
+        <span class="s-icon">⭐</span>
+        <div class="s-text"><div class="s-title">Star Background</div><div class="s-sub">Animated background stars</div></div>
+        <div class="toggle on" id="toggle-stars" onclick="toggleSetting('stars')"></div>
+      </div>
+    </div>
+    <div class="section-title">GAMEPLAY</div>
+    <div class="settings-group">
+      <div class="settings-item">
+        <span class="s-icon">⏱️</span>
+        <div class="s-text"><div class="s-title">CPU Speed</div><div class="s-sub">How fast CPU responds</div></div>
+        <div class="diff-selector">
+          <button class="diff-btn active" id="cpu-fast"  onclick="setCpuSpeed('fast',this)">Fast</button>
+          <button class="diff-btn"        id="cpu-slow"  onclick="setCpuSpeed('slow',this)">Slow</button>
+        </div>
+      </div>
+      <div class="settings-item">
+        <span class="s-icon">🥇</span>
+        <div class="s-text"><div class="s-title">Show Score</div><div class="s-sub">Win/Draw/Loss counter</div></div>
+        <div class="toggle on" id="toggle-score" onclick="toggleSetting('score')"></div>
+      </div>
+    </div>
+    <div class="section-title">ACCOUNT</div>
+    <div class="settings-group">
+      <div class="settings-item">
+        <span class="s-icon">🪙</span>
+        <div class="s-text"><div class="s-title">Total Coins Earned</div><div class="s-sub">All time earnings</div></div>
+        <span style="font-family:'Orbitron',monospace;font-size:13px;color:var(--neon-gold)" id="stat-coins">0</span>
+      </div>
+      <div class="settings-item">
+        <span class="s-icon">🎮</span>
+        <div class="s-text"><div class="s-title">Games Played</div><div class="s-sub">Total matches</div></div>
+        <span style="font-family:'Orbitron',monospace;font-size:13px;color:var(--neon-blue)" id="stat-games">0</span>
+      </div>
+      <div class="settings-item">
+        <span class="s-icon">🏆</span>
+        <div class="s-text"><div class="s-title">Total Wins</div><div class="s-sub">Against CPU</div></div>
+        <span style="font-family:'Orbitron',monospace;font-size:13px;color:var(--neon-blue)" id="stat-wins">0</span>
+      </div>
+      <div class="settings-item">
+        <span class="s-icon">🗑️</span>
+        <div class="s-text"><div class="s-title">Reset Progress</div><div class="s-sub">Clear all coins, skins &amp; stats</div></div>
+        <button class="diff-btn" style="color:#ff6b6b;border-color:rgba(255,107,107,0.4)" onclick="resetProgress()">Reset</button>
+      </div>
+    </div>
+    <div class="section-title">ABOUT</div>
+    <div class="settings-group">
+      <div class="settings-item">
+        <span class="s-icon">🎮</span>
+        <div class="s-text"><div class="s-title">Neon X &amp; O</div><div class="s-sub">Ultimate Edition v2.0</div></div>
+      </div>
+      <div class="settings-item">
+        <span class="s-icon">⭐</span>
+        <div class="s-text"><div class="s-title">Rate the Game</div><div class="s-sub">Agar pasand aaya toh!</div></div>
+        <span style="font-size:18px">⭐⭐⭐⭐⭐</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT OVERLAY -->
+<div class="result-overlay" id="result-overlay">
+  <div class="result-card">
+    <div class="result-emoji" id="res-emoji">🏆</div>
+    <div class="result-title" id="res-title">YOU WIN!</div>
+    <div class="result-subtitle" id="res-sub">Amazing play!</div>
+    <div class="coin-reward" id="res-coins"><span>🪙</span><span id="res-coin-val">+30</span></div>
+    <div class="result-btns">
+      <button class="neon-btn secondary" style="font-size:12px;padding:12px" onclick="hideResult();setTimeout(resetGame,100)">🔄 AGAIN</button>
+      <button class="neon-btn primary"   style="font-size:12px;padding:12px" onclick="hideResult();showScreen('home-screen')">🏠 HOME</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-item active" id="nav-home"  onclick="showScreen('home-screen')"><span class="nav-icon">🏠</span><span class="nav-label">Home</span></button>
+  <button class="nav-item"        id="nav-play"  onclick="showScreen('play-screen')"><span class="nav-icon">🎮</span><span class="nav-label">Play</span></button>
+  <button class="nav-item"        id="nav-shop"  onclick="showScreen('shop-screen')"><span class="nav-icon">🛍️</span><span class="nav-label">Shop</span></button>
+  <button class="nav-item"        id="nav-tasks" onclick="showScreen('tasks-screen')"><span class="nav-icon">📋</span><span class="nav-label">Tasks</span></button>
+  <button class="nav-item"        id="nav-coins" onclick="showScreen('coins-screen')"><span class="nav-icon">🪙</span><span class="nav-label">Coins</span></button>
+</nav>
+
+<script>
+// ─── STATE ───
+let coins     = +localStorage.getItem('nc')||0;
+let diff      = localStorage.getItem('nd')||'easy';
+let wins      = +localStorage.getItem('nw')||0;
+let totalGames= +localStorage.getItem('ng')||0;
+let winStreak = +localStorage.getItem('ns')||0;
+let scoreP=0, scoreC=0, scoreD=0;
+
+const SKINS=[
+  {id:'s0',name:'Classic', price:0,  oC:'#00d4ff',xC:'#ff006e',oG:'rgba(0,212,255,0.5)',xG:'rgba(255,0,110,0.5)', oS:'O',xS:'×'},
+  {id:'s1',name:'Fire',    price:80, oC:'#ff6b00',xC:'#ffdd00',oG:'rgba(255,107,0,0.5)',xG:'rgba(255,221,0,0.5)',oS:'O',xS:'×'},
+  {id:'s2',name:'Nature',  price:100,oC:'#00e676',xC:'#76ff03',oG:'rgba(0,230,118,0.5)',xG:'rgba(118,255,3,0.5)',oS:'O',xS:'×'},
+  {id:'s3',name:'Galaxy',  price:150,oC:'#ea00ff',xC:'#00fff7',oG:'rgba(234,0,255,0.5)',xG:'rgba(0,255,247,0.5)',oS:'O',xS:'×'},
+  {id:'s4',name:'Retro',   price:120,oC:'#ff9800',xC:'#e91e63',oG:'rgba(255,152,0,0.5)',xG:'rgba(233,30,99,0.5)',oS:'◯',xS:'✕'},
+  {id:'s5',name:'Ice',     price:200,oC:'#b3f0ff',xC:'#ffffff',oG:'rgba(179,240,255,0.5)',xG:'rgba(255,255,255,0.4)',oS:'O',xS:'×'},
+];
+const BOARDS=[
+  {id:'b0',name:'Neon Grid',  desc:'Classic purple neon',   price:0,  bg:'rgba(123,47,255,0.06)',br:'rgba(123,47,255,0.25)',cb:'#1a0535',cbr:'rgba(123,47,255,0.3)',wb:'rgba(0,212,255,0.1)', wbr:'#00d4ff',ws:'rgba(0,212,255,0.3)'},
+  {id:'b1',name:'Cyber Blue', desc:'Deep ocean neon blue',  price:80, bg:'rgba(0,100,180,0.08)', br:'rgba(0,180,255,0.35)', cb:'#001428',cbr:'rgba(0,180,255,0.2)',wb:'rgba(0,180,255,0.15)',wbr:'#00b4ff',ws:'rgba(0,180,255,0.4)'},
+  {id:'b2',name:'Inferno',    desc:'Volcanic red-orange',   price:120,bg:'rgba(180,30,0,0.08)',  br:'rgba(255,80,0,0.35)',  cb:'#1a0500',cbr:'rgba(255,80,0,0.2)', wb:'rgba(255,80,0,0.15)', wbr:'#ff5000',ws:'rgba(255,80,0,0.4)'},
+  {id:'b3',name:'Matrix',     desc:'Classic green terminal',price:150,bg:'rgba(0,180,0,0.06)',   br:'rgba(0,255,0,0.3)',    cb:'#000d00',cbr:'rgba(0,200,0,0.2)',   wb:'rgba(0,255,0,0.1)',   wbr:'#00ff00',ws:'rgba(0,255,0,0.4)'},
+  {id:'b4',name:'Gold Rush',  desc:'Luxury golden board',   price:200,bg:'rgba(180,140,0,0.08)', br:'rgba(255,215,0,0.35)', cb:'#1a1000',cbr:'rgba(255,215,0,0.2)', wb:'rgba(255,215,0,0.1)', wbr:'#ffd700',ws:'rgba(255,215,0,0.4)'},
+];
+
+let ownedS  = JSON.parse(localStorage.getItem('nos')||'["s0"]');
+let ownedB  = JSON.parse(localStorage.getItem('nob')||'["b0"]');
+let eqSkin  = localStorage.getItem('nes')||'s0';
+let eqBoard = localStorage.getItem('neb')||'b0';
+
+let tasks=[
+  {id:'t1',icon:'🎯',name:'First Win',   desc:'Win 1 game today',       reward:50, progress:0,total:1,claimed:false},
+  {id:'t2',icon:'🔥',name:'Win Streak',  desc:'Win 3 games in a row',   reward:100,progress:0,total:3,claimed:false},
+  {id:'t3',icon:'⚡',name:'Speed Round', desc:'Play 5 games total',     reward:60, progress:0,total:5,claimed:false},
+  {id:'t4',icon:'🧠',name:'Hard Mode',   desc:'Win on Hard difficulty', reward:120,progress:0,total:1,claimed:false},
+  {id:'t5',icon:'🤝',name:'Diplomat',    desc:'Draw 2 games',           reward:40, progress:0,total:2,claimed:false},
+];
+try{const s=localStorage.getItem('nt');if(s)tasks=JSON.parse(s);}catch(e){}
+
+// ─── NAV ───
+const NAV_MAP={'home-screen':'nav-home','play-screen':'nav-play','shop-screen':'nav-shop','tasks-screen':'nav-tasks','coins-screen':'nav-coins'};
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  const body=document.querySelector('#'+id+' .screen-body');
+  if(body) body.scrollTop=0;
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if(NAV_MAP[id]) document.getElementById(NAV_MAP[id]).classList.add('active');
+  refreshCoins();
+  if(id==='play-screen'){updateDiffBadge();initBoard();}
+  if(id==='tasks-screen') renderTasks();
+  if(id==='shop-screen')  renderShop();
+  if(id==='settings-screen') updateSettingsStats();
+}
+
+// ─── COINS ───
+function addCoins(n){coins+=n;localStorage.setItem('nc',coins);refreshCoins();}
+function spendCoins(n){coins-=n;localStorage.setItem('nc',coins);refreshCoins();}
+function refreshCoins(){document.querySelectorAll('.coin-val').forEach(el=>el.textContent=coins);}
+
+// ─── TOAST ───
+let tt;
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200);}
+
+// ─── SKIN / BOARD APPLY ───
+function applySkin(){
+  const sk=SKINS.find(s=>s.id===eqSkin)||SKINS[0];
+  const bd=BOARDS.find(b=>b.id===eqBoard)||BOARDS[0];
+  const r=document.documentElement.style;
+  r.setProperty('--skin-o',sk.oC); r.setProperty('--skin-x',sk.xC);
+  r.setProperty('--skin-o-glow',sk.oG); r.setProperty('--skin-x-glow',sk.xG);
+  r.setProperty('--board-bg',bd.bg); r.setProperty('--board-border',bd.br);
+  r.setProperty('--cell-win-bg',bd.wb); r.setProperty('--cell-win-border',bd.wbr); r.setProperty('--cell-win-shadow',bd.ws);
+  document.querySelectorAll('#psym-o').forEach(el=>el.textContent=sk.oS);
+  document.querySelectorAll('#psym-x').forEach(el=>el.textContent=sk.xS);
+}
+
+// ─── SHOP ───
+function switchShopTab(tab,btn){
+  document.querySelectorAll('.shop-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('shop-skins').style.display  = tab==='skins' ?'grid':'none';
+  document.getElementById('shop-boards').style.display = tab==='boards'?'flex':'none';
+}
+function renderShop(){
+  const sg=document.getElementById('shop-skins'); sg.innerHTML='';
+  SKINS.forEach(sk=>{
+    const owned=ownedS.includes(sk.id), equip=eqSkin===sk.id;
+    const card=document.createElement('div');
+    card.className='skin-card'+(equip?' equipped':owned?' owned':'');
+    const badge=equip?'<span class="skin-badge badge-equip">✓ ON</span>':owned?'<span class="skin-badge badge-owned">Owned</span>':'<span class="skin-badge badge-lock">🔒</span>';
+    card.innerHTML=`${badge}<div class="skin-preview"><span style="color:${sk.oC};text-shadow:0 0 10px ${sk.oC};font-family:Orbitron,monospace;font-weight:900">${sk.oS}</span><span style="color:${sk.xC};text-shadow:0 0 10px ${sk.xC};font-family:Orbitron,monospace;font-weight:900">${sk.xS}</span></div><div class="skin-name">${sk.name}</div><div class="skin-price">${sk.price===0?'FREE':'🪙 '+sk.price}</div>`;
+    card.onclick=()=>handleSkin(sk); sg.appendChild(card);
+  });
+  const bg=document.getElementById('shop-boards'); bg.innerHTML='';
+  BOARDS.forEach(bd=>{
+    const owned=ownedB.includes(bd.id), equip=eqBoard===bd.id;
+    const card=document.createElement('div');
+    card.className='board-card'+(equip?' equipped':'');
+    let mini=''; for(let i=0;i<9;i++) mini+=`<div class="bm-cell" style="background:${bd.cb};border:1px solid ${bd.cbr}"></div>`;
+    const badgeStyle=equip?`color:#fff;background:rgba(255,215,0,0.3);border:1px solid ${bd.wbr}`:owned?`color:var(--neon-blue);background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.3)`:`color:var(--neon-gold);background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.3)`;
+    const badgeTxt=equip?'✓ ON':owned?'Owned':'🪙 '+bd.price;
+    card.innerHTML=`<div class="board-mini" style="background:${bd.bg};border:1px solid ${bd.br}">${mini}</div><div class="board-info"><div class="board-name">${bd.name}</div><div class="board-desc">${bd.desc}</div><div class="board-price">${bd.price===0?'FREE':'🪙 '+bd.price}</div></div><span class="skin-badge" style="${badgeStyle}">${badgeTxt}</span>`;
+    card.onclick=()=>handleBoard(bd); bg.appendChild(card);
+  });
+}
+function handleSkin(sk){
+  if(eqSkin===sk.id){showToast('Already equipped!');return;}
+  if(ownedS.includes(sk.id)){eqSkin=sk.id;localStorage.setItem('nes',sk.id);applySkin();renderShop();showToast('✨ '+sk.name+' equipped!');}
+  else{if(coins<sk.price){showToast('❌ Need '+(sk.price-coins)+' more coins!');return;} spendCoins(sk.price);ownedS.push(sk.id);localStorage.setItem('nos',JSON.stringify(ownedS));eqSkin=sk.id;localStorage.setItem('nes',sk.id);applySkin();renderShop();showToast('🎉 '+sk.name+' unlocked!');}
+}
+function handleBoard(bd){
+  if(eqBoard===bd.id){showToast('Already equipped!');return;}
+  if(ownedB.includes(bd.id)){eqBoard=bd.id;localStorage.setItem('neb',bd.id);applySkin();renderShop();showToast('🏁 '+bd.name+' equipped!');}
+  else{if(coins<bd.price){showToast('❌ Need '+(bd.price-coins)+' more coins!');return;} spendCoins(bd.price);ownedB.push(bd.id);localStorage.setItem('nob',JSON.stringify(ownedB));eqBoard=bd.id;localStorage.setItem('neb',bd.id);applySkin();renderShop();showToast('🎉 '+bd.name+' unlocked!');}
+}
+
+// ─── GAME ───
+let board=Array(9).fill(''), gameActive=false;
+const WC=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function getSkin(){return SKINS.find(s=>s.id===eqSkin)||SKINS[0];}
+function initBoard(){
+  board=Array(9).fill('');gameActive=true;
+  document.getElementById('game-status').textContent='YOUR TURN';
+  document.getElementById('game-status').style.color='var(--neon-blue)';
+  setTurn('player');
+  const el=document.getElementById('board');el.innerHTML='';
+  for(let i=0;i<9;i++){const c=document.createElement('div');c.className='cell';c.dataset.idx=i;c.onclick=()=>playerMove(i);el.appendChild(c);}
+}
+function setTurn(who){
+  document.getElementById('player-card').classList.toggle('active-turn',who==='player');
+  document.getElementById('computer-card').classList.toggle('active-turn',who==='computer');
+}
+function playerMove(i){if(!gameActive||board[i])return;makeMove(i,'O');if(!checkEnd()){setTurn('computer');document.getElementById('game-status').textContent='CPU THINKING...';document.getElementById('game-status').style.color='rgba(255,0,110,0.8)';setTimeout(cpuMove,500);}}
+function makeMove(i,mark){board[i]=mark;const sk=getSkin();const c=document.querySelectorAll('.cell')[i];c.classList.add('taken');const sp=document.createElement('span');sp.className=mark==='O'?'mark-o':'mark-x';sp.textContent=mark==='O'?sk.oS:sk.xS;c.appendChild(sp);}
+function cpuMove(){if(!gameActive)return;let i=diff==='easy'?easyMove():diff==='medium'&&Math.random()>0.5?easyMove():bestMove();makeMove(i,'X');if(!checkEnd()){setTurn('player');document.getElementById('game-status').textContent='YOUR TURN';document.getElementById('game-status').style.color='var(--neon-blue)';}}
+function easyMove(){const e=board.map((v,i)=>v===''?i:-1).filter(i=>i>=0);return e[Math.floor(Math.random()*e.length)];}
+function bestMove(){let b=-Infinity,m=-1;for(let i=0;i<9;i++){if(!board[i]){board[i]='X';let s=mm(board,0,false);board[i]='';if(s>b){b=s;m=i;}}}return m>=0?m:easyMove();}
+function mm(b,d,mx){const w=gw(b);if(w==='X')return 10-d;if(w==='O')return d-10;if(b.every(v=>v))return 0;if(mx){let best=-Infinity;for(let i=0;i<9;i++)if(!b[i]){b[i]='X';best=Math.max(best,mm(b,d+1,false));b[i]='';}return best;}else{let best=Infinity;for(let i=0;i<9;i++)if(!b[i]){b[i]='O';best=Math.min(best,mm(b,d+1,true));b[i]='';}return best;}}
+function gw(b){for(const[a,bb,c]of WC)if(b[a]&&b[a]===b[bb]&&b[a]===b[c])return b[a];return null;}
+function checkEnd(){
+  const w=gw(board);const cells=document.querySelectorAll('.cell');
+  if(w){
+    gameActive=false;
+    WC.find(([a,b,c])=>board[a]&&board[a]===board[b]&&board[a]===board[c]).forEach(i=>cells[i].classList.add('win-cell'));
+    totalGames++;localStorage.setItem('ng',totalGames);
+    if(w==='O'){
+      scoreP++;document.getElementById('score-p').textContent=scoreP;
+      wins++;winStreak++;localStorage.setItem('nw',wins);localStorage.setItem('ns',winStreak);
+      let earned=diff==='hard'?80:30;if(winStreak>=3)earned+=100;
+      addCoins(earned);updateTask('t1',1);updateTask('t2',1);updateTask('t3',1);
+      if(diff==='hard')updateTask('t4',1);showResult('win',earned,winStreak>=3);
+    }else{scoreC++;winStreak=0;localStorage.setItem('ns',0);document.getElementById('score-c').textContent=scoreC;updateTask('t3',1);showResult('lose',0,false);}
+    return true;
+  }
+  if(board.every(v=>v)){gameActive=false;scoreD++;document.getElementById('score-d').textContent=scoreD;winStreak=0;localStorage.setItem('ns',0);addCoins(10);updateTask('t3',1);updateTask('t5',1);showResult('draw',10,false);return true;}
+  return false;
+}
+function resetGame(){initBoard();}
+function showResult(type,earned,streak){
+  const o=document.getElementById('result-overlay');
+  const t=document.getElementById('res-title');t.className='result-title';
+  if(type==='win'){document.getElementById('res-emoji').textContent=streak?'🔥':'🏆';t.textContent=streak?'STREAK WIN!':'YOU WIN!';document.getElementById('res-sub').textContent=streak?'3 wins in a row! 🔥':'You beat the CPU!';document.getElementById('res-coins').style.display='flex';document.getElementById('res-coin-val').textContent='+'+earned;}
+  else if(type==='lose'){document.getElementById('res-emoji').textContent='💀';t.textContent='CPU WINS';t.classList.add('lose');document.getElementById('res-sub').textContent='Rematch?';document.getElementById('res-coins').style.display='none';}
+  else{document.getElementById('res-emoji').textContent='🤝';t.textContent="DRAW!";t.classList.add('draw');document.getElementById('res-sub').textContent='Evenly matched!';document.getElementById('res-coins').style.display='flex';document.getElementById('res-coin-val').textContent='+10';}
+  o.classList.add('show');
+}
+function hideResult(){document.getElementById('result-overlay').classList.remove('show');}
+
+// ─── SETTINGS ───
+function setDiff(d,btn){diff=d;localStorage.setItem('nd',d);document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');updateDiffBadge();}
+function updateDiffBadge(){const b=document.getElementById('diff-badge');b.textContent=diff.toUpperCase();b.className='diff-badge '+diff;}
+function toggleSetting(k){document.getElementById('toggle-'+k).classList.toggle('on');}
+function setCpuSpeed(s,btn){document.querySelectorAll('#cpu-fast,#cpu-slow').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}
+function updateSettingsStats(){
+  const sc=document.getElementById('stat-coins');const sg=document.getElementById('stat-games');const sw=document.getElementById('stat-wins');
+  if(sc)sc.textContent=coins;if(sg)sg.textContent=totalGames;if(sw)sw.textContent=wins;
+}
+function resetProgress(){
+  if(!confirm('Reset all progress? Cannot be undone!'))return;
+  coins=0;wins=0;totalGames=0;winStreak=0;scoreP=0;scoreC=0;scoreD=0;
+  ownedS=['s0'];ownedB=['b0'];eqSkin='s0';eqBoard='b0';
+  tasks.forEach(t=>{t.progress=0;t.claimed=false;});
+  localStorage.clear();refreshCoins();applySkin();renderTasks();showToast('Reset done!');
+}
+
+// ─── TASKS ───
+function updateTask(id,n){const t=tasks.find(t=>t.id===id);if(!t||t.claimed)return;t.progress=Math.min(t.progress+n,t.total);localStorage.setItem('nt',JSON.stringify(tasks));}
+function claimTask(id){const t=tasks.find(t=>t.id===id);if(!t||t.progress<t.total||t.claimed)return;t.claimed=true;addCoins(t.reward);localStorage.setItem('nt',JSON.stringify(tasks));renderTasks();showToast('🪙 +'+t.reward+' coins claimed!');}
+function renderTasks(){
+  const c=document.getElementById('task-list');c.innerHTML='';
+  tasks.forEach(tk=>{
+    const pct=Math.round(tk.progress/tk.total*100);
+    const canClaim=tk.progress>=tk.total&&!tk.claimed;
+    const d=document.createElement('div');d.className='task-card'+(tk.claimed?' completed':'');
+    d.innerHTML=`<div class="task-header"><div class="task-icon">${tk.icon}</div><div class="task-info"><div class="task-name">${tk.name}</div><div class="task-desc">${tk.desc}</div></div><div class="task-reward">🪙 ${tk.reward}</div></div><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div><div class="progress-text">${tk.progress} / ${tk.total} · ${pct}%</div>${canClaim?`<button class="claim-btn claimable" onclick="claimTask('${tk.id}')">CLAIM</button>`:''}${tk.claimed?`<button class="claim-btn done">✓ DONE</button>`:''}`;
+    c.appendChild(d);
+  });
+}
+
+// ─── INIT ───
+applySkin(); updateDiffBadge(); renderTasks(); initBoard(); refreshCoins();
+</script>
+</body>
+</html>
